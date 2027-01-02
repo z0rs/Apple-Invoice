@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice iBox</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background-color: #e9ecef;
+      color: #222;
+      padding: 70px 20px 40px;
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: #1f2937;
+      color: #fff;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 1000;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar button {
+      background: #374151;
+      color: #fff;
+      border: 1px solid #4b5563;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12.5px;
+      transition: 0.15s;
+    }
+
+    .toolbar button:hover {
+      background: #4b5563;
+    }
+
+    .toolbar button.active {
+      background: #10b981;
+      border-color: #10b981;
+      color: #000;
+      font-weight: bold;
+    }
+
+    .toolbar button.primary {
+      background: #2563eb;
+      border-color: #2563eb;
+    }
+
+    .toolbar button.primary:hover {
+      background: #1d4ed8;
+    }
+
+    .toolbar button.danger {
+      background: #b91c1c;
+      border-color: #b91c1c;
+    }
+
+    .toolbar button.danger:hover {
+      background: #991b1b;
+    }
+
+    .toolbar-hint {
+      color: #9ca3af;
+      font-size: 12px;
+    }
+
+    /* Kertas Invoice */
+    .invoice-paper {
+      background-color: #fff;
+      width: 680px;
+      padding: 30px 35px 40px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      font-size: 12px;
+      line-height: 1.35;
+      transition: outline 0.2s;
+      outline: none;
+    }
+
+    /* Indikator area yang bisa diedit */
+    .invoice-paper.editing [contenteditable="true"]:hover,
+    .invoice-paper.editing td:hover,
+    .invoice-paper.editing th:hover,
+    .invoice-paper.editing .info-value:hover {
+      outline: 1px dashed #60a5fa;
+      outline-offset: 1px;
+    }
+
+    .invoice-paper.editing [contenteditable="true"]:focus,
+    .invoice-paper.editing td:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: 1px;
+      background-color: #f0f7ff;
+    }
+
+    .invoice-paper:not(.editing) [contenteditable="true"] {
+      pointer-events: none;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .logo-container {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .logo-ibox {
+      font-size: 28px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+      color: #333;
+    }
+
+    .logo-divider {
+      height: 34px;
+      width: 1px;
+      background-color: #999;
+    }
+
+    /* Logo Apple di kiri tulisan Authorized Reseller */
+    .logo-apple-wrap {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      text-align: left;
+      font-size: 10px;
+      line-height: 1.15;
+      color: #333;
+      gap: 5px;
+    }
+
+    /* Logo diperbesar agar setinggi 2 baris teks */
+    .apple-logo-svg {
+      width: 19px;
+      height: 25px;
+      display: block;
+      fill: #000;
+      flex-shrink: 0;
+    }
+
+    .invoice-banner {
+      background-color: #111;
+      color: #fff;
+      text-align: center;
+      font-size: 15px;
+      font-weight: bold;
+      padding: 4px 0;
+      letter-spacing: 1px;
+    }
+
+    /* Info Section */
+    .info-section {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 10px;
+      margin-bottom: 18px;
+      gap: 20px;
+    }
+
+    .info-left {
+      width: 48%;
+    }
+
+    .info-right {
+      width: 52%;
+    }
+
+    .info-row {
+      display: flex;
+      margin-bottom: 2px;
+    }
+
+    .info-label {
+      width: 105px;
+      flex-shrink: 0;
+    }
+
+    .info-colon {
+      width: 10px;
+      flex-shrink: 0;
+    }
+
+    .info-value {
+      flex: 1;
+      word-break: break-word;
+      min-height: 15px;
+    }
+
+    .billing-title {
+      margin-bottom: 6px;
+    }
+
+    .billing-name {
+      margin-bottom: 4px;
+    }
+
+    .billing-address {
+      line-height: 1.4;
+      margin-bottom: 2px;
+      min-height: 40px;
+    }
+
+    /* Barcode */
+    .barcode-section {
+      margin: 15px 0 12px 0;
+    }
+
+    .barcode-svg {
+      width: 380px;
+      height: 75px;
+      display: block;
+    }
+
+    .barcode-number {
+      font-size: 12px;
+      margin-top: 2px;
+      letter-spacing: 0.5px;
+    }
+
+    /* Table */
+    .invoice-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 11.5px;
+    }
+
+    .invoice-table th {
+      border-top: 1px solid #444;
+      border-bottom: 1px solid #444;
+      padding: 5px 6px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .invoice-table td {
+      padding: 6px;
+      vertical-align: top;
+      border-bottom: 1px solid #ccc;
+      min-height: 20px;
+    }
+
+    .col-product { width: 50%; }
+    .col-qty { width: 8%; text-align: center; }
+    .col-uom { width: 8%; text-align: center; }
+    .col-price { width: 17%; text-align: right; }
+    .col-total { width: 17%; text-align: right; }
+
+    .table-divider-row td {
+      border-bottom: 1px solid #444;
+      padding: 0;
+      height: 1px;
+    }
+
+    .subtotal-row td {
+      border-bottom: 1px solid #444;
+      padding: 5px 6px;
+    }
+
+    .grandtotal-row td {
+      border-bottom: 1px solid #444;
+      padding: 5px 6px;
+    }
+
+    .product-row td {
+      border-bottom: 1px solid #ccc;
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      margin-top: 55px;
+      font-size: 12px;
+      color: #333;
+    }
+
+    .empty-cell {
+      display: inline-block;
+      min-width: 10px;
+      min-height: 14px;
+    }
+
+    /* Print styles */
+    @media print {
+      body {
+        background: none;
+        padding: 0;
+      }
+      .toolbar {
+        display: none !important;
+      }
+      .invoice-paper {
+        box-shadow: none;
+        width: 100%;
+        padding: 10px;
+      }
+      .invoice-paper.editing [contenteditable="true"]:hover,
+      .invoice-paper.editing [contenteditable="true"]:focus {
+        outline: none;
+        background: transparent;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <button id="btnToggleEdit" class="active" onclick="toggleEditMode()">✏️ Mode Edit: ON</button>
+      <button onclick="addProductRow()">➕ Tambah Produk</button>
+      <button onclick="removeLastProductRow()" class="danger">➖ Hapus Produk Terakhir</button>
+      <button onclick="window.print()" class="primary">🖨️ Cetak / Simpan PDF</button>
+    </div>
+    <div class="toolbar-hint">Klik teks pada invoice untuk mengubahnya</div>
+  </div>
+
+  <!-- Invoice Paper -->
+  <div class="invoice-paper editing" id="invoicePaper" contenteditable="true" spellcheck="false">
+    <!-- Header -->
+    <div class="header">
+      <div class="logo-container">
+        <div class="logo-ibox">iBox</div>
+        <div class="logo-divider"></div>
+        <div class="logo-apple-wrap">
+          <!-- Logo Apple di samping kiri -->
+          <svg class="apple-logo-svg" viewBox="0 0 384 512" xmlns="http://www.w3.org/2000/svg" contenteditable="false" aria-label="Apple Logo">
+            <path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/>
+          </svg>
+          <span>Authorized<br>Reseller</span>
+        </div>
+      </div>
+      <div class="invoice-banner">INVOICE</div>
+    </div>
+
+    <!-- Billing & Order Info -->
+    <div class="info-section">
+      <div class="info-left">
+        <div class="info-row billing-title">
+          <div class="info-label">Billing Address :</div>
+        </div>
+        <div class="billing-name">WINDA TRI UTAMI</div>
+        <div class="billing-address">
+          H5Z6PkIstMWG Sumberjaya Wringin Agung<br>
+          g Kec. Gambiran (SaoSina) KAB. BA<br>
+          NYUWANGI GAMBIRAN JAWA TIMUR Ind<br>
+          664
+        </div>
+      </div>
+
+      <div class="info-right">
+        <div class="info-row">
+          <div class="info-label">Order No</div>
+          <div class="info-colon">:</div>
+          <div class="info-value">260515VTOVEAUH</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Order Date</div>
+          <div class="info-colon">:</div>
+          <div class="info-value">15 May 2026</div>
+        </div>
+        <div class="info-row" style="margin-top: 6px;">
+          <div class="info-label">Delivery No</div>
+          <div class="info-colon">:</div>
+          <div class="info-value">0930752553</div>
+        </div>
+        <div style="margin-top: 6px;">
+          Invoice diterbitkan atas nama :
+        </div>
+        <div class="info-row">
+          <div class="info-label">Nama WP</div>
+          <div class="info-colon">:</div>
+          <div class="info-value">PT DATA CITRA MANDIRI</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">NPWP</div>
+          <div class="info-colon">:</div>
+          <div class="info-value">02.435.632.1-036.000</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">No. PKP</div>
+          <div class="info-colon">:</div>
+          <div class="info-value">02.435.632.1-036.000</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Alamat</div>
+          <div class="info-colon">:</div>
+          <div class="info-value">Jl. Bendungan Selatan No. 20,<br>Jakarta</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">No. Telp</div>
+          <div class="info-colon">:</div>
+          <div class="info-value">1500372</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Email</div>
+          <div class="info-colon">:</div>
+          <div class="info-value">customercare@erajaya.com</div>
+        </div>
+        <div style="margin-top: 3px;">
+          *Produk BKP termasuk PPN
+        </div>
+      </div>
+    </div>
+
+    <!-- Barcode -->
+    <div class="barcode-section">
+      <svg class="barcode-svg" viewBox="0 0 400 80" preserveAspectRatio="none">
+        <rect width="400" height="80" fill="#fff"/>
+        <g fill="#000">
+          <rect x="2" y="0" width="4" height="80"/>
+          <rect x="9" y="0" width="2" height="80"/>
+          <rect x="14" y="0" width="6" height="80"/>
+          <rect x="23" y="0" width="2" height="80"/>
+          <rect x="28" y="0" width="3" height="80"/>
+          <rect x="35" y="0" width="5" height="80"/>
+          <rect x="44" y="0" width="2" height="80"/>
+          <rect x="49" y="0" width="4" height="80"/>
+          <rect x="57" y="0" width="2" height="80"/>
+          <rect x="63" y="0" width="6" height="80"/>
+          <rect x="73" y="0" width="3" height="80"/>
+          <rect x="80" y="0" width="2" height="80"/>
+          <rect x="85" y="0" width="5" height="80"/>
+          <rect x="94" y="0" width="2" height="80"/>
+          <rect x="99" y="0" width="4" height="80"/>
+          <rect x="107" y="0" width="6" height="80"/>
+          <rect x="117" y="0" width="2" height="80"/>
+          <rect x="122" y="0" width="3" height="80"/>
+          <rect x="129" y="0" width="5" height="80"/>
+          <rect x="138" y="0" width="2" height="80"/>
+          <rect x="143" y="0" width="4" height="80"/>
+          <rect x="151" y="0" width="2" height="80"/>
+          <rect x="157" y="0" width="6" height="80"/>
+          <rect x="167" y="0" width="3" height="80"/>
+          <rect x="174" y="0" width="2" height="80"/>
+          <rect x="179" y="0" width="5" height="80"/>
+          <rect x="188" y="0" width="2" height="80"/>
+          <rect x="193" y="0" width="4" height="80"/>
+          <rect x="201" y="0" width="6" height="80"/>
+          <rect x="211" y="0" width="2" height="80"/>
+          <rect x="216" y="0" width="3" height="80"/>
+          <rect x="223" y="0" width="5" height="80"/>
+          <rect x="232" y="0" width="2" height="80"/>
+          <rect x="237" y="0" width="4" height="80"/>
+          <rect x="245" y="0" width="2" height="80"/>
+          <rect x="251" y="0" width="6" height="80"/>
+          <rect x="261" y="0" width="3" height="80"/>
+          <rect x="268" y="0" width="2" height="80"/>
+          <rect x="273" y="0" width="5" height="80"/>
+          <rect x="282" y="0" width="2" height="80"/>
+          <rect x="287" y="0" width="4" height="80"/>
+          <rect x="295" y="0" width="6" height="80"/>
+          <rect x="305" y="0" width="2" height="80"/>
+          <rect x="310" y="0" width="3" height="80"/>
+          <rect x="317" y="0" width="5" height="80"/>
+          <rect x="326" y="0" width="2" height="80"/>
+          <rect x="331" y="0" width="4" height="80"/>
+          <rect x="339" y="0" width="2" height="80"/>
+          <rect x="345" y="0" width="6" height="80"/>
+          <rect x="355" y="0" width="3" height="80"/>
+          <rect x="362" y="0" width="2" height="80"/>
+          <rect x="367" y="0" width="5" height="80"/>
+          <rect x="376" y="0" width="2" height="80"/>
+          <rect x="381" y="0" width="4" height="80"/>
+          <rect x="389" y="0" width="6" height="80"/>
+          <rect x="397" y="0" width="2" height="80"/>
+        </g>
+      </svg>
+      <div class="barcode-number">0930752553</div>
+    </div>
+
+    <!-- Product Table -->
+    <table class="invoice-table" id="productTable">
+      <thead>
+        <tr>
+          <th class="col-product">Product</th>
+          <th class="col-qty">Qty</th>
+          <th class="col-uom">UoM</th>
+          <th class="col-price">Price</th>
+          <th class="col-total">Total Amount</th>
+        </tr>
+      </thead>
+      <tbody id="productBody">
+        <tr class="product-row">
+          <td class="col-product" style="text-align: left;">
+            Article Code : 8100127775<br>
+            #iPhone 15 Plus 128GB Pink<br>
+            IMEI/ SN : 000351682664115883
+          </td>
+          <td class="col-qty">1</td>
+          <td class="col-uom">EA</td>
+          <td class="col-price">13,499,000</td>
+          <td class="col-total">13,499,000</td>
+        </tr>
+        <tr class="table-divider-row">
+          <td colspan="5" contenteditable="false"></td>
+        </tr>
+        <tr class="subtotal-row">
+          <td class="col-product" style="text-align: left;">Sub Total</td>
+          <td class="col-qty">1</td>
+          <td class="col-uom">EA</td>
+          <td class="col-price"><span class="empty-cell">&nbsp;</span></td>
+          <td class="col-total"><span class="empty-cell">&nbsp;</span></td>
+        </tr>
+        <tr class="grandtotal-row">
+          <td class="col-product" style="text-align: left;">Grand Total</td>
+          <td class="col-qty">1</td>
+          <td class="col-uom"><span class="empty-cell">&nbsp;</span></td>
+          <td class="col-price"><span class="empty-cell">&nbsp;</span></td>
+          <td class="col-total">13,499,000</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Footer -->
+    <div class="footer">
+      Page 1 / 1
+    </div>
+  </div>
+
+  <script>
+    const invoicePaper = document.getElementById('invoicePaper');
+    const btnToggleEdit = document.getElementById('btnToggleEdit');
+    const productBody = document.getElementById('productBody');
+
+    function toggleEditMode() {
+      const isEditing = invoicePaper.classList.toggle('editing');
+      invoicePaper.setAttribute('contenteditable', isEditing ? 'true' : 'false');
+      btnToggleEdit.classList.toggle('active', isEditing);
+      btnToggleEdit.textContent = isEditing ? '✏️ Mode Edit: ON' : '👁️ Mode Edit: OFF (Preview)';
+    }
+
+    function addProductRow() {
+      const newRow = document.createElement('tr');
+      newRow.className = 'product-row';
+      newRow.innerHTML = `
+        <td class="col-product" style="text-align: left;">
+          Article Code : 8100XXXXXX<br>
+          #Nama Produk<br>
+          IMEI/ SN : XXXXXXXXXXXXXXX
+        </td>
+        <td class="col-qty">1</td>
+        <td class="col-uom">EA</td>
+        <td class="col-price">0</td>
+        <td class="col-total">0</td>
+      `;
+      const subtotalRow = productBody.querySelector('.table-divider-row');
+      productBody.insertBefore(newRow, subtotalRow);
+    }
+
+    function removeLastProductRow() {
+      const rows = productBody.querySelectorAll('.product-row');
+      if (rows.length <= 1) {
+        alert('Minimal harus ada 1 baris produk.');
+        return;
+      }
+      rows[rows.length - 1].remove();
+    }
+  </script>
+
+</body>
+</html>
